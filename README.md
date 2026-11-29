@@ -22,6 +22,8 @@ original game's 2D files.
 > [Known bugs and what is missing](#known-bugs-and-what-is-missing)). If you
 > find one, please open an issue.
 
+**PicoCalc with Pi Zero 2 W:** [Build and play on 32-bit Raspberry Pi OS](docs/picocalc.md).
+
 ### Screenshots
 
 <table>
