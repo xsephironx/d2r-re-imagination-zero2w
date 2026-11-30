@@ -528,19 +528,50 @@ static void draw_raw(int x, int y, const char *s, int scale, uint8_t color)
 
 /* ---- Interfaz común ---- */
 
+#ifdef D2_NATIVE_PICOCALC
+static int ui_font_size(int scale)
+{
+    return scale == FONT_TINY || scale <= 2 || scale == FONT_FORMAL_SMALL ? 1 : 2;
+}
+#endif
+
 int font_width(const char *s, int scale)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        fb_ui_layout = 0;
+        int result = (font_width(s, ui_font_size(scale)) * 800 + SCREEN_W - 1) / SCREEN_W;
+        fb_ui_layout = 1;
+        return result;
+    }
+#endif
     s = lang_screen(s);
     return s_have_d2 ? d2_width(font_index(scale), s) : builtin_width(s, scale);
 }
 
 int font_height(int scale)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        fb_ui_layout = 0;
+        int result = (font_height(ui_font_size(scale)) * 600 + SCREEN_H - 1) / SCREEN_H;
+        fb_ui_layout = 1;
+        return result;
+    }
+#endif
     return s_have_d2 ? s_fonts[font_index(scale)].height : 7 * scale;
 }
 
 void font_draw(int x, int y, const char *s, int scale, uint8_t color)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        fb_ui_layout = 0;
+        font_draw(ui_pixel_x(x), ui_pixel_y(y), s, ui_font_size(scale), color);
+        fb_ui_layout = 1;
+        return;
+    }
+#endif
     s = lang_screen(s);
     if (s_have_d2) {
         d2_draw(font_index(scale), x, y, s, color, scale == FONT_EXOCET_ENGRAVED);

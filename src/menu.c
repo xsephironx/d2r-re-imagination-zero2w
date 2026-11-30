@@ -720,6 +720,14 @@ static void draw_pentagrams(int cx, int cy, int text_w, int size)
 /* Botón ancho del menú original (dos pedazos: 256 + 16) con el texto encima */
 static void draw_wide_button(int x, int y, const char *text, int selected)
 {
+#ifdef D2_NATIVE_PICOCALC
+    ui_box(x, y, 272, 33);
+    font_draw_centered(x + 136, y + 3, text, font_fit(text, 3, 260),
+                       selected ? COL(R_GOLD, 15) : COL(R_GRAY, 15));
+    if (selected)
+        fb_vline(x + 3, y + 4, y + 28, COL(R_GOLD, 15));
+    return;
+#endif
     ui_frame("frontend/widebuttonblank", selected ? 2 : 0, x, y);
     ui_frame("frontend/widebuttonblank", selected ? 3 : 1, x + 256, y);
     int f = font_fit(text, FONT_EXOCET_ENGRAVED, 236), w = font_width(text, f); /* (entre los pentagramas) */
@@ -748,11 +756,11 @@ static void draw_main(void)
 
     char buf[64];
     snprintf(buf, sizeof buf, tr("Joysticks conectados: %d"), input_num_pads());
-    font_draw_centered(SCREEN_W / 2, SCREEN_H - 50, buf, 2, COL(R_GRAY, 13));
+    font_draw_centered(LAYOUT_W / 2, LAYOUT_H - 50, buf, 2, COL(R_GRAY, 13));
     if (s_note_ticks > 0) /* (en el navegador: la red local) */
-        font_draw_centered(SCREEN_W / 2, SCREEN_H - 72, s_note, font_fit(s_note, 2, 600), COL(R_RED, 13));
+        font_draw_centered(LAYOUT_W / 2, LAYOUT_H - 72, s_note, font_fit(s_note, 2, 600), COL(R_RED, 13));
     if (s_sel == 1) {
-        font_draw_centered(SCREEN_W / 2, SCREEN_H - 30, "Jugador 1: el primer joystick que se use o WASD   -   Jugador 2: el segundo o flechas",
+        font_draw_centered(LAYOUT_W / 2, LAYOUT_H - 30, "Jugador 1: el primer joystick que se use o WASD   -   Jugador 2: el segundo o flechas",
                            1, COL(R_STONE, 12));
     }
 }
@@ -937,6 +945,19 @@ static void draw_class_choice(void)
 {
     ui_grid("charselect/characterselectscreenexp", 0, 12, 4, 0, 0);
     font_draw_centered(317, 34, "ELEGÍ LA CLASE DEL PERSONAJE", FONT_EXOCET, COL(R_GOLD, 15));
+#ifdef D2_NATIVE_PICOCALC
+    /* The original four-column cards leave too little width for class names.
+       Show one full preview and keep the same directional selection order. */
+    game_draw_class_hero(s_class_sel, 400, 345, (int)s_ticks);
+    font_draw_centered(400, 370, game_class_name(s_class_sel), 3, COL(R_GOLD, 15));
+    font_draw_centered(400, 415, k_class_desc[s_class_sel][0], 2, COL(R_GRAY, 15));
+    font_draw_centered(400, 438, k_class_desc[s_class_sel][1], 2, COL(R_GRAY, 15));
+    char count[40];
+    snprintf(count, sizeof count, "<  %d / %d  >", s_class_sel + 1, NUM_CLASSES);
+    font_draw_centered(400, 490, count, 2, COL(R_GOLD, 15));
+    font_draw_centered(400, 540, "A: crear     B: volver", 2, COL(R_GRAY, 14));
+    return;
+#endif
     const char *const(*desc)[2] = k_class_desc;
     /* Dentro del marco (de 46 a 591): hasta 5 en una fila; si son más, en
        dos filas (la de abajo centrada) */
@@ -966,7 +987,7 @@ static void draw_cinema(void)
 {
     ui_grid("frontend/gameselectscreenexp", 0, 12, 4, 0, 0);
     draw_logo();
-    const int x = (SCREEN_W - 326) / 2, y = 140;
+    const int x = (LAYOUT_W - 326) / 2, y = 140;
     ui_frame("frontend/cinematicsselectionexp", 0, x, y);
     ui_frame("frontend/cinematicsselectionexp", 1, x + 256, y);
     ui_frame("frontend/cinematicsselectionexp", 2, x, y + 256);
@@ -982,7 +1003,7 @@ static void draw_cinema(void)
         if (i == s_movie_sel)
             draw_pentagrams(x + 163, cy, font_width(text, FONT_EXOCET), 22);
     }
-    font_draw_centered(SCREEN_W / 2, SCREEN_H - 30, "A: ver     B: volver     (las que todavía no se vieron no se pueden elegir)",
+    font_draw_centered(LAYOUT_W / 2, LAYOUT_H - 30, "A: ver     B: volver     (las que todavía no se vieron no se pueden elegir)",
                        1, COL(R_GRAY, 13));
 }
 
@@ -1009,15 +1030,15 @@ static void draw_delete(void)
 static void draw_languages(void)
 {
     ui_grid("frontend/gameselectscreenexp", 0, 12, 4, 0, 0);
-    int h = 70 + LANG_COUNT * 24 + 40, y0 = (SCREEN_H - h) / 2;
+    int h = 70 + LANG_COUNT * 24 + 40, y0 = (LAYOUT_H - h) / 2;
     ui_dark_box(220, y0, 360, h);
-    font_draw_centered(SCREEN_W / 2, y0 + 16, "IDIOMA", FONT_EXOCET, COL(R_GOLD, 15));
+    font_draw_centered(LAYOUT_W / 2, y0 + 16, "IDIOMA", FONT_EXOCET, COL(R_GOLD, 15));
     for (int i = 0; i < LANG_COUNT; i++) {
         int y = y0 + 56 + i * 24;
         uint8_t c = i == s_lang_sel ? COL(R_GOLD, 15) : i == lang_current() ? COL(R_GRAY, 15) : COL(R_GRAY, 12);
-        font_draw_centered(SCREEN_W / 2, y, lang_name(i), FONT_FORMAL, c);
+        font_draw_centered(LAYOUT_W / 2, y, lang_name(i), FONT_FORMAL, c);
         if (i == s_lang_sel)
-            draw_pentagrams(SCREEN_W / 2, y + font_height(FONT_FORMAL) / 2, font_width(lang_name(i), FONT_FORMAL), 20);
+            draw_pentagrams(LAYOUT_W / 2, y + font_height(FONT_FORMAL) / 2, font_width(lang_name(i), FONT_FORMAL), 20);
     }
     /* Las voces y las cinemáticas son las del idioma que se importó */
     const char *inst = lang_installed();
@@ -1025,9 +1046,9 @@ static void draw_languages(void)
     if (inst[0] && strcmp(inst, lang_code(s_lang_sel)) != 0) {
         char buf[128];
         snprintf(buf, sizeof buf, tr("Las voces siguen en %s (el idioma que se importó)"), lang_name(lang_find(inst)));
-        font_draw_centered(SCREEN_W / 2, ly, buf, 1, COL(R_STONE, 13));
+        font_draw_centered(LAYOUT_W / 2, ly, buf, 1, COL(R_STONE, 13));
     }
-    font_draw_centered(SCREEN_W / 2, ly + 16, "A: elegir (el juego vuelve a arrancar)     B: volver", 1, COL(R_GRAY, 14));
+    font_draw_centered(LAYOUT_W / 2, ly + 16, "A: elegir (el juego vuelve a arrancar)     B: volver", 1, COL(R_GRAY, 14));
 }
 
 /* La dificultad: las tres, con las cerradas apagadas */
@@ -1057,7 +1078,7 @@ static void draw_choice(const char *title, uint8_t title_col, const char *const 
 {
     ui_grid("frontend/gameselectscreenexp", 0, 12, 4, 0, 0);
     draw_logo();
-    font_draw_centered(SCREEN_W / 2, 233, title, FONT_EXOCET, title_col);
+    font_draw_centered(LAYOUT_W / 2, 233, title, FONT_EXOCET, title_col);
     for (int i = 0; i < n; i++)
         draw_wide_button(264, 262 + i * 35, opts[i], i == sel);
     int y = 262 + n * 35 + 12;
@@ -1065,13 +1086,13 @@ static void draw_choice(const char *title, uint8_t title_col, const char *const 
         char line[160];
         size_t len = strcspn(info, "\n");
         snprintf(line, sizeof line, "%.*s", (int)(len < sizeof line ? len : sizeof line - 1), info);
-        font_draw_centered(SCREEN_W / 2, y, line, 1, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, y, line, 1, COL(R_GRAY, 14));
         y += 16;
         info += len + (info[len] == '\n');
     }
-    font_draw_centered(SCREEN_W / 2, SCREEN_H - 30, "A: elegir     B: volver", 1, COL(R_GRAY, 13));
+    font_draw_centered(LAYOUT_W / 2, LAYOUT_H - 30, "A: elegir     B: volver", 1, COL(R_GRAY, 13));
     if (s_note_ticks > 0)
-        font_draw_centered(SCREEN_W / 2, SCREEN_H - 52, s_note, font_fit(s_note, 2, SCREEN_W - 20), COL(R_RED, 13));
+        font_draw_centered(LAYOUT_W / 2, LAYOUT_H - 52, s_note, font_fit(s_note, 2, LAYOUT_W - 20), COL(R_RED, 13));
 }
 
 /* La historia o el Eco del Odio (uno o dos jugadores, o la partida en red que se crea) */
@@ -1151,41 +1172,44 @@ static void draw_lobby(void)
     ui_grid("frontend/gameselectscreenexp", 0, 12, 4, 0, 0);
     int host = net_role() == NET_HOST;
     ui_dark_box(150, 140, 500, 380);
-    font_draw_centered(SCREEN_W / 2, 156, host ? "TU PARTIDA EN LA RED" : "SALA DE ESPERA", FONT_EXOCET, COL(R_GOLD, 15));
+    font_draw_centered(LAYOUT_W / 2, 156, host ? "TU PARTIDA EN LA RED" : "SALA DE ESPERA", FONT_EXOCET, COL(R_GOLD, 15));
     if (s_eco_game) /* (en rojo, el del odio) */
-        font_draw_centered(SCREEN_W / 2, 386, "ECO DEL ODIO", FONT_EXOCET, COL(R_RED, 14));
+        font_draw_centered(LAYOUT_W / 2, 386, "ECO DEL ODIO", FONT_EXOCET, COL(R_RED, 14));
     char t[128];
     if (host) {
         snprintf(t, sizeof t, tr("Las otras máquinas la encuentran solas (esta es %s)"), net_my_ip());
-        font_draw_centered(SCREEN_W / 2, 186, t, 1, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, 186, t, 1, COL(R_GRAY, 14));
     }
     static const uint8_t k_col[MAX_PLAYERS] = { R_GOLD, R_BLUE, R_GRASS, R_RED, R_CLOTH, R_SKIN, R_WOOD, R_GRAY };
     int cls[MAX_PLAYERS], lvl[MAX_PLAYERS], own[MAX_PLAYERS], dmax[MAX_PLAYERS];
     int n = net_lobby(cls, lvl, own, dmax, MAX_PLAYERS);
     for (int i = 0; i < n; i++) {
         snprintf(t, sizeof t, tr("J%d  %s  nivel %d  (máquina %d)"), i + 1, game_class_name(cls[i]), lvl[i], own[i] + 1);
-        font_draw_centered(SCREEN_W / 2, 210 + i * 24, t, 2, COL(k_col[i], 14));
+        font_draw_centered(LAYOUT_W / 2, 210 + i * 24, t, 2, COL(k_col[i], 14));
     }
     if (host && s_eco_game) { /* (en el Eco, la dificultad la da el nivel de los personajes) */
-        font_draw_centered(SCREEN_W / 2, 424, "La dificultad la da el nivel de los personajes", 1, COL(R_GRAY, 14));
-        font_draw_centered(SCREEN_W / 2, 470, "A: empezar     B: cerrar", 1, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, 424, "La dificultad la da el nivel de los personajes", 1, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, 470, "A: empezar     B: cerrar", 1, COL(R_GRAY, 14));
     } else if (host) {
         static const char *const k_d[3] = { "NORMAL", "PESADILLA", "INFIERNO" };
         snprintf(t, sizeof t, "< %s >", tr(k_d[s_net_diff]));
-        font_draw_centered(SCREEN_W / 2, 420, t, FONT_EXOCET, COL(R_GOLD, 15));
-        font_draw_centered(SCREEN_W / 2, 470, "A: empezar     Izq. / der.: dificultad     B: cerrar", 1, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, 420, t, FONT_EXOCET, COL(R_GOLD, 15));
+        font_draw_centered(LAYOUT_W / 2, 470, "A: empezar     Izq. / der.: dificultad     B: cerrar", 1, COL(R_GRAY, 14));
     } else {
-        font_draw_centered(SCREEN_W / 2, 430, "Esperando que el anfitrión empiece...", 2, COL(R_GRAY, 14));
-        font_draw_centered(SCREEN_W / 2, 470, "B: salir", 1, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, 430, "Esperando que el anfitrión empiece...", 2, COL(R_GRAY, 14));
+        font_draw_centered(LAYOUT_W / 2, 470, "B: salir", 1, COL(R_GRAY, 14));
     }
     if (s_note_ticks > 0)
-        font_draw_centered(SCREEN_W / 2, 446, s_note, 2, COL(R_RED, 13));
+        font_draw_centered(LAYOUT_W / 2, 446, s_note, 2, COL(R_RED, 13));
 }
 
 void menu_render(void)
 {
     clip_reset();
     fb_clear(0);
+#ifdef D2_NATIVE_PICOCALC
+    fb_ui_layout = 1;
+#endif
     switch (s_state) {
     case MS_MAIN:   draw_main(); break;
     case MS_SLOTS:  draw_slots(); break;
@@ -1204,4 +1228,7 @@ void menu_render(void)
         controls_draw();
         break;
     }
+#ifdef D2_NATIVE_PICOCALC
+    fb_ui_layout = 0;
+#endif
 }

@@ -10,6 +10,9 @@
 #include <string.h>
 
 Framebuffer g_fb;
+#ifdef D2_NATIVE_PICOCALC
+int fb_ui_layout;
+#endif
 
 static SDL_Window   *s_win;
 static SDL_Renderer *s_ren;
@@ -87,11 +90,13 @@ int video_init(int headless, int fullscreen, int scale)
     }
 #endif
 
+#ifndef D2_NATIVE_PICOCALC
     const char *picocalc = getenv("D2_PICOCALC");
     if (picocalc && strcmp(picocalc, "1") == 0) {
         s_tex_w = win_w = PICOCALC_W;
         s_tex_h = win_h = PICOCALC_H;
     }
+#endif
     Uint32 flags = SDL_WINDOW_RESIZABLE;
     if (fullscreen)
         flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -335,7 +340,7 @@ void video_present(void)
     Uint64 t0 = SDL_GetPerformanceCounter();
     if (SDL_LockTexture(s_tex, NULL, &pixels, &pitch) != 0)
         return;
-    if (s_tex_w == PICOCALC_W)
+    if (s_tex_h != SCREEN_H)
         convert_picocalc(pixels, pitch, s_565);
     else if (s_565)
         convert_to_565((uint16_t *)pixels, pitch / 2);
@@ -726,6 +731,13 @@ void fb_fill_clip(uint8_t c)
 
 void fb_hline(int x0, int x1, int y, uint8_t c)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        x0 = ui_pixel_x(x0);
+        x1 = ui_pixel_x(x1);
+        y = ui_pixel_y(y);
+    }
+#endif
     if (x0 > x1) {
         int t = x0;
         x0 = x1;
@@ -739,6 +751,13 @@ void fb_hline(int x0, int x1, int y, uint8_t c)
 
 void fb_vline(int x, int y0, int y1, uint8_t c)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        x = ui_pixel_x(x);
+        y0 = ui_pixel_y(y0);
+        y1 = ui_pixel_y(y1);
+    }
+#endif
     if (y0 > y1) {
         int t = y0;
         y0 = y1;
@@ -758,6 +777,14 @@ void fb_fill_rect(int x, int y, int w, int h, uint8_t c)
 
 void fb_line(int x0, int y0, int x1, int y1, uint8_t c)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        x0 = ui_pixel_x(x0);
+        y0 = ui_pixel_y(y0);
+        x1 = ui_pixel_x(x1);
+        y1 = ui_pixel_y(y1);
+    }
+#endif
     int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
     int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
     int err = dx + dy;
@@ -829,6 +856,14 @@ void fb_shade_ellipse(int cx, int cy, int rx, int ry, int level)
 
 void fb_shade_rect(int x, int y, int w, int h, int level)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        w = ui_pixel_x(x + w) - ui_pixel_x(x);
+        h = ui_pixel_y(y + h) - ui_pixel_y(y);
+        x = ui_pixel_x(x);
+        y = ui_pixel_y(y);
+    }
+#endif
     const uint8_t *lut = g_light[level < 0 ? 0 : level >= LIGHT_LEVELS ? LIGHT_LEVELS - 1 : level];
     int neon = neon_check();
     for (int j = 0; j < h; j++) {
@@ -1441,6 +1476,32 @@ static void convert_frame(void *dst, int pitch_px, int is16)
                     is16);
 }
 
+#ifdef D2_NATIVE_PICOCALC
+/* Rasterize a UI sprite straight into the square buffer, including subframes. */
+static void ui_sprite(const uint8_t *px, int stride, int w, int h, int x, int y,
+                      int dw, int dh, const uint8_t *lut, int blend)
+{
+    int left = ui_pixel_x(x), top = ui_pixel_y(y);
+    int width = ui_pixel_x(x + dw) - left, height = ui_pixel_y(y + dh) - top;
+    if (width <= 0 || height <= 0 || w <= 0 || h <= 0)
+        return;
+    const uint8_t *table = blend >= 0 && blend < BLEND_COUNT ? g_blend[blend] : NULL;
+    for (int j = 0; j < height; j++) {
+        int sy = top + j, a = left, b = left + width - 1;
+        if (!clip_span(sy, &a, &b))
+            continue;
+        dark_resolve(sy, a, b);
+        const uint8_t *row = px + (j * h / height) * stride;
+        uint8_t *out = s_px + sy * SCREEN_W;
+        for (int dx = a; dx <= b; dx++) {
+            uint8_t c = row[(dx - left) * w / width];
+            if (c)
+                out[dx] = table ? table[c * 256 + out[dx]] : lut ? lut[c] : c;
+        }
+    }
+}
+#endif
+
 void fb_blit_shade(const uint8_t *px, int w, int h, int x, int y, int level)
 {
     const uint8_t *lut = g_light[level < 0 ? 0 : level >= LIGHT_LEVELS ? LIGHT_LEVELS - 1 : level];
@@ -1492,6 +1553,12 @@ void fb_blit_shade_spans(const uint8_t *px, const uint8_t *spans, int w, int h, 
 
 void fb_blit_remap(const uint8_t *px, int w, int h, int x, int y, const uint8_t lut[256])
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        ui_sprite(px, w, w, h, x, y, w, h, lut, -1);
+        return;
+    }
+#endif
     for (int j = 0; j < h; j++) {
         int sy = y + j;
         int x0 = x, x1 = x + w - 1;
@@ -1589,6 +1656,12 @@ void fb_blit_mask(const uint8_t *px, int w, int h, int x, int y, uint8_t color)
 
 void fb_blit_spans(const uint8_t *px, const uint8_t *spans, int w, int h, int x, int y)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        ui_sprite(px, w, w, h, x, y, w, h, NULL, -1);
+        return;
+    }
+#endif
     if (!spans) {
         fb_blit(px, w, h, x, y);
         return;
@@ -1626,6 +1699,12 @@ void fb_blit(const uint8_t *px, int w, int h, int x, int y)
 
 void fb_blit_spans_part(const uint8_t *px, const uint8_t *spans, int fw, int sx, int sy, int w, int h, int x, int y)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        ui_sprite(px + sy * fw + sx, fw, w, h, x, y, w, h, NULL, -1);
+        return;
+    }
+#endif
     if (!spans) {
         fb_blit_stride(px + sy * fw + sx, fw, w, h, x, y);
         return;
@@ -1664,6 +1743,12 @@ void fb_blit_spans_part(const uint8_t *px, const uint8_t *spans, int fw, int sx,
 
 void fb_blit_stride(const uint8_t *px, int stride, int w, int h, int x, int y)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        ui_sprite(px, stride, w, h, x, y, w, h, NULL, -1);
+        return;
+    }
+#endif
     if (x > s_clip_bx1 || x + w - 1 < s_clip_bx0 || y > s_clip_by1 || y + h - 1 < s_clip_by0)
         return;
     for (int j = 0; j < h; j++) {
@@ -1682,6 +1767,12 @@ void fb_blit_stride(const uint8_t *px, int stride, int w, int h, int x, int y)
 
 void fb_blit_scaled(const uint8_t *px, int w, int h, int x, int y, int dw, int dh, int level)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        ui_sprite(px, w, w, h, x, y, dw, dh, level >= 0 && level < LIGHT_LEVELS - 1 ? g_light[level] : NULL, -1);
+        return;
+    }
+#endif
     if (dw <= 0 || dh <= 0)
         return;
     const uint8_t *lut = level >= 0 && level < LIGHT_LEVELS - 1 ? g_light[level] : NULL;
@@ -1717,6 +1808,13 @@ void fb_blit_scaled(const uint8_t *px, int w, int h, int x, int y, int dw, int d
 
 void fb_blit_rotated(const uint8_t *px, int w, int h, int cx, int cy, int size, float angle)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        cx = ui_pixel_x(cx);
+        cy = ui_pixel_y(cy);
+        size = ui_pixel_x(size);
+    }
+#endif
     if (size <= 0 || w <= 0 || h <= 0)
         return;
     /* Para cada píxel de destino, de qué punto del sprite sale (girando al revés) */
@@ -1770,6 +1868,12 @@ void fb_blit_blend(const uint8_t *px, int w, int h, int x, int y, int mode)
 
 void fb_blit_blend_spans(const uint8_t *px, const uint8_t *spans, int w, int h, int x, int y, int mode)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        ui_sprite(px, w, w, h, x, y, w, h, NULL, mode);
+        return;
+    }
+#endif
     const uint8_t *t = mode >= 0 && mode < BLEND_COUNT ? g_blend[mode] : NULL;
     if (!t) {
         fb_blit_spans(px, spans, w, h, x, y);
@@ -1806,6 +1910,14 @@ void fb_blit_blend_spans(const uint8_t *px, const uint8_t *spans, int w, int h, 
    luz. Las tablas se arman la primera vez y de nuevo si cambia la paleta. */
 void fb_brighten_rect(int x, int y, int w, int h, int level)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        w = ui_pixel_x(x + w) - ui_pixel_x(x);
+        h = ui_pixel_y(y + h) - ui_pixel_y(y);
+        x = ui_pixel_x(x);
+        y = ui_pixel_y(y);
+    }
+#endif
     static uint8_t table[2][256];
     static uint32_t built_for = 0;
     uint32_t sum = 1;
@@ -1842,6 +1954,14 @@ void fb_brighten_rect(int x, int y, int w, int h, int level)
 
 void fb_blend_rect(int x, int y, int w, int h, uint8_t color, int mode)
 {
+#ifdef D2_NATIVE_PICOCALC
+    if (fb_ui_layout) {
+        w = ui_pixel_x(x + w) - ui_pixel_x(x);
+        h = ui_pixel_y(y + h) - ui_pixel_y(y);
+        x = ui_pixel_x(x);
+        y = ui_pixel_y(y);
+    }
+#endif
     const uint8_t *t = mode >= 0 && mode < BLEND_COUNT ? g_blend[mode] : NULL;
     for (int j = 0; j < h; j++) {
         int sy = y + j;
