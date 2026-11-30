@@ -15,8 +15,10 @@ static SDL_Window   *s_win;
 static SDL_Renderer *s_ren;
 static SDL_Texture  *s_tex;
 /* Presentation size. The menus, camera, and screenshots keep their original coordinates. */
-enum { PICOCALC_W = 320, PICOCALC_H = 240 };
+enum { PICOCALC_W = 320, PICOCALC_H = 320 };
 static int           s_tex_w = SCREEN_W, s_tex_h = SCREEN_H;
+static SDL_Rect s_reader = { (SCREEN_W - PICOCALC_W) / 2, (SCREEN_H - PICOCALC_H) / 2, PICOCALC_W, PICOCALC_H };
+static int s_overview;
 static int           s_vsync;
 static int           s_565; /* D2_RGB565: textura de 16 bits (la mitad para subir a la GPU) */
 static int           s_hide_cursor;  /* pantalla completa: sin puntero del mouse */
@@ -324,6 +326,42 @@ void video_set_565(int on)
     s_tex = t;
     s_565 = on;
     printf("textura de %d bits\n", on ? 16 : 32);
+}
+
+int video_reader_active(void)
+{
+    return s_tex_w == PICOCALC_W && !s_overview;
+}
+
+int video_toggle_reader(void)
+{
+    if (s_tex_w != PICOCALC_W)
+        return 0;
+    s_overview = !s_overview;
+    if (!s_overview) {
+        s_reader.x = (SCREEN_W - PICOCALC_W) / 2;
+        s_reader.y = (SCREEN_H - PICOCALC_H) / 2;
+    }
+    return 1;
+}
+
+void video_pan_reader(int dx, int dy)
+{
+    s_reader.x = SDL_clamp(s_reader.x + dx, 0, SCREEN_W - PICOCALC_W);
+    s_reader.y = SDL_clamp(s_reader.y + dy, 0, SCREEN_H - PICOCALC_H);
+}
+
+enum { OVERVIEW_H = PICOCALC_W * SCREEN_H / SCREEN_W, OVERVIEW_TOP = (PICOCALC_H - OVERVIEW_H) / 2 };
+
+void video_game_point(int *x, int *y)
+{
+    if (video_reader_active()) {
+        *x += s_reader.x;
+        *y += s_reader.y;
+    } else if (s_tex_w == PICOCALC_W) {
+        *x = *x * SCREEN_W / PICOCALC_W;
+        *y = (*y - OVERVIEW_TOP) * SCREEN_H / OVERVIEW_H;
+    }
 }
 
 void video_present(void)
@@ -1419,9 +1457,19 @@ static void convert_picocalc(void *dst, int pitch, int is16)
     /* Center-sample the 5:2 reduction, shading only rows that reach the LCD. */
     union { uint16_t rgb[SCREEN_W]; uint32_t argb[SCREEN_W]; } row;
     prepare_palettes(is16);
-    for (int y = 0; y < PICOCALC_H; y++) {
-        int sy = (2 * y + 1) * SCREEN_H / (2 * PICOCALC_H);
-        void *out = (uint8_t *)dst + y * pitch;
+    if (!s_overview) {
+        int bytes = is16 ? 2 : 4;
+        for (int y = 0; y < PICOCALC_H; y++) {
+            convert_row(s_reader.y + y, &row, is16);
+            memcpy((uint8_t *)dst + y * pitch, (uint8_t *)&row + s_reader.x * bytes, PICOCALC_W * bytes);
+        }
+        return;
+    }
+    memset(dst, 0, OVERVIEW_TOP * pitch);
+    memset((uint8_t *)dst + (OVERVIEW_TOP + OVERVIEW_H) * pitch, 0, (PICOCALC_H - OVERVIEW_TOP - OVERVIEW_H) * pitch);
+    for (int y = 0; y < OVERVIEW_H; y++) {
+        int sy = (2 * y + 1) * SCREEN_H / (2 * OVERVIEW_H);
+        void *out = (uint8_t *)dst + (OVERVIEW_TOP + y) * pitch;
         convert_row(sy, is16 ? (void *)row.rgb : (void *)row.argb, is16);
         for (int x = 0; x < PICOCALC_W; x++) {
             int sx = (2 * x + 1) * SCREEN_W / (2 * PICOCALC_W);

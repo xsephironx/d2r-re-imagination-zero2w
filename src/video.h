@@ -43,6 +43,10 @@ int  video_init(int headless, int fullscreen, int scale);
 void video_shutdown(void);
 int  video_has_vsync(void);
 void video_present(void);
+int  video_reader_active(void);
+int  video_toggle_reader(void);
+void video_pan_reader(int dx, int dy);
+void video_game_point(int *x, int *y);
 double video_upload_ms(void); /* cuánto tardó la última subida del cuadro a la GPU */
 void video_set_565(int on);    /* textura de 16 bits (más rápida en la Pi) o de 32 */
 int  video_is_565(void);
