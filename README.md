@@ -1,5 +1,7 @@
 # Diablo II on PicoCalc · Raspberry Pi Zero 2 W
 
+<td><a href="docs/screenshots/IMG_20261129_204024707_HDR.jpg"><img src="docs/screenshots/IMG_20261129_204024707_HDR.jpg" width="400" alt="Diablo II on Picocalc"></a><br>
+
 The `picocalc-native` branch adapts the fan-made [d2port engine](https://github.com/rodrireddev/d2port) for a ClockworkPi PicoCalc fitted with a Raspberry Pi Zero 2 W. The game draws directly into a **320×320 framebuffer**. The camera follows your character, the HUD fits the square LCD, and menu text is drawn at LCD resolution. The built-in keyboard controls player one.
 
 Single-player gameplay has been tested on a PicoCalc running **32-bit Raspberry Pi OS Lite (Trixie) with X11 and Openbox**. Start with the LCD and keyboard already working in Openbox. You’ll also need an installed copy of *Diablo II: Resurrected* to supply the classic 2D assets. Allow about **2.4 GB for the Windows-imported data**, plus space for the build and packages.
