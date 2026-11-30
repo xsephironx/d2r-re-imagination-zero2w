@@ -46,6 +46,8 @@ add_library(d2fmtlib STATIC
 )
 target_compile_options(d2fmtlib PRIVATE -Wall -Wextra)
 
+option(D2_NATIVE_PICOCALC "Render the game at 320x320" OFF)
+
 add_executable(d2port
   src/main.c
   src/video.c
@@ -77,6 +79,9 @@ add_executable(d2port
   src/dmath.c
   src/steamui.c
 )
+if(D2_NATIVE_PICOCALC)
+  target_compile_definitions(d2port PRIVATE D2_NATIVE_PICOCALC)
+endif()
 target_compile_options(d2port PRIVATE -Wall -Wextra)
 target_compile_definitions(d2port PRIVATE D2_VERSION="${D2_GIT_VERSION}")
 if(EMSCRIPTEN)

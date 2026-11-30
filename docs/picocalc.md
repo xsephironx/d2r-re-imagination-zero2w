@@ -10,9 +10,9 @@ for other graphical games. Run the launcher from a terminal inside Openbox.
 sudo apt update
 sudo apt install git build-essential cmake libsdl2-dev
 cd ~
-git clone -b picocalc-zero2w https://github.com/xsephironx/d2r-re-imagination-zero2w.git
+git clone -b picocalc-native https://github.com/xsephironx/d2r-re-imagination-zero2w.git
 cd d2r-re-imagination-zero2w
-cmake -S . -B build-picocalc -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-picocalc -DCMAKE_BUILD_TYPE=Release -DD2_NATIVE_PICOCALC=ON
 cmake --build build-picocalc --target d2port --parallel 1
 ./build-picocalc/d2port --selftest
 ```
@@ -45,10 +45,9 @@ cd ~/d2r-re-imagination-zero2w
 ./scripts/play-picocalc.sh
 ```
 
-Choose a single-player game in the menu. The launcher fits the full 4:3
-picture into 320×240 pixels, leaving 40 pixels above and below on a 320×320
-desktop. The engine still draws the world and HUD at 800×600, so small print
-can be difficult to read. The launcher defaults to a 16-bit output texture.
+Choose a single-player game in the menu. The native build renders the world directly into
+a 320×320 framebuffer. Menus and HUD artwork are laid out on that buffer,
+and text is rasterized at LCD resolution. The launcher defaults to a 16-bit output texture.
 Saves go to `~/.local/share/d2port/save` with the default XDG settings.
 
 | Action | Player 1 keys |

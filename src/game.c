@@ -520,8 +520,8 @@ enum { SHOP_ARMOR, SHOP_WEAPONS, SHOP_MISC, SHOP_SELL, SHOP_TABS };
 
 /* Barra de control de abajo (panel/800ctrlpnl7) */
 #define CTRL_PANEL   "panel/800ctrlpnl7"
-#define PANEL_TOP    (SCREEN_H - 104)
-#define MIDDLE_TOP   (SCREEN_H - 55)
+#define PANEL_TOP    (UI_ART_H - 104)
+#define MIDDLE_TOP   (UI_ART_H - 55)
 #define ORB_SIZE     80
 #define SKILL_SIZE   48
 #define BELT_STEP    31
@@ -14860,8 +14860,13 @@ static void draw_banners(void)
         const Player *p = &s_pl[s_local[0]];
         int shop = p->dialog_npc >= 0 && p->shop_open;
         int right = shop || p->inv_open || p->wp_open, left = shop || stash_side(p);
-        int cx = left ? SCREEN_W / 2 : right ? (SCREEN_W - PANEL_W) / 2 : SCREEN_W / 2;
-        int w = left && right ? SCREEN_W - 2 * PANEL_W - 8 : right ? SCREEN_W - PANEL_W - 20 : SCREEN_W - 40;
+#ifdef D2_NATIVE_PICOCALC
+        int panel_width = ui_pixel_x(PANEL_W);
+#else
+        int panel_width = PANEL_W;
+#endif
+        int cx = left ? SCREEN_W / 2 : right ? (SCREEN_W - panel_width) / 2 : SCREEN_W / 2;
+        int w = left && right ? SCREEN_W - 2 * panel_width - 8 : right ? SCREEN_W - panel_width - 20 : SCREEN_W - 40;
         draw_player_banners(p, cx, y, w);
         return;
     }
@@ -14914,11 +14919,11 @@ static int target_bar(int draw)
     int w = font_width(name, 2) + 40;
     if (w < 140)
         w = 140;
-    int x = SCREEN_W / 2 - w / 2, y = 8, h = 20;
+    int x = LAYOUT_W / 2 - w / 2, y = 8, h = 20;
     if (draw) {
         fb_blend_rect(x, y, w, h, COL(R_GRAY, 0), BLEND_25);
         fb_blend_rect(x, y, hp_max > 0 ? w * hp / hp_max : 0, h, COL(R_RED, 6), BLEND_50);
-        font_draw_centered(SCREEN_W / 2, y + (h - font_height(2)) / 2, name, 2,
+        font_draw_centered(LAYOUT_W / 2, y + (h - font_height(2)) / 2, name, 2,
                            units_is_unique(s_shown_target) ? COL(R_GOLD, 15) : units_is_champion(s_shown_target) ? COL(R_BLUE, 15)
                                                                                                : COL(R_GRAY, 15));
     }
@@ -14928,7 +14933,7 @@ static int target_bar(int draw)
     units_describe(s_shown_target, desc, sizeof desc);
     if (!desc[0])
         return y + h;
-    int dy = y + h + 2, most = SCREEN_W / 2 - 20;
+    int dy = y + h + 2, most = LAYOUT_W / 2 - 20;
     char *line = desc;
     for (int row = 0; row < 2 && *line; row++) {
         char *cut = NULL;
@@ -14945,8 +14950,8 @@ static int target_bar(int draw)
             *cut = '\0';
         int tw = font_width(line, 1);
         if (draw) {
-            fb_blend_rect(SCREEN_W / 2 - tw / 2 - 4, dy - 1, tw + 8, font_height(1) + 2, COL(R_GRAY, 0), BLEND_50);
-            font_draw_centered(SCREEN_W / 2, dy, line, 1, COL(R_GRAY, 15));
+            fb_blend_rect(LAYOUT_W / 2 - tw / 2 - 4, dy - 1, tw + 8, font_height(1) + 2, COL(R_GRAY, 0), BLEND_50);
+            font_draw_centered(LAYOUT_W / 2, dy, line, 1, COL(R_GRAY, 15));
         }
         dy += font_height(1) + 2;
         line = cut ? cut + 2 : line + strlen(line);
@@ -15080,15 +15085,15 @@ static int lay_right(const Player *p)
 
 static int panel_x(const Player *p)
 {
-    return lay_right(p) ? SCREEN_W - PANEL_W : 0;
+    return lay_right(p) ? UI_ART_W - PANEL_W : 0;
 }
 
 /* Mitad de la pantalla de ese jugador (con uno solo, toda) */
 static void half_range(const Player *p, int *x0, int *x1)
 {
     int right = lay_right(p), alone = lay_alone(p);
-    *x0 = alone || !right ? 0 : SCREEN_W / 2;
-    *x1 = alone || right ? SCREEN_W : SCREEN_W / 2;
+    *x0 = alone || !right ? 0 : UI_ART_W / 2;
+    *x1 = alone || right ? UI_ART_W : UI_ART_W / 2;
 }
 
 /* El arcón (el cofre del pueblo) con un solo jugador va en su propio panel a
@@ -15118,8 +15123,8 @@ static void draw_panel_header_at(int px, const char *title, const char *help)
     for (char *d; font_width(fit, 1) > PANEL_W - 8 && (d = strstr(fit, "  ")) != NULL;)
         memmove(d, d + 1, strlen(d));
     int w = font_width(fit, 1) + 12 > PANEL_W ? font_width(fit, 1) + 12 : PANEL_W;
-    int bx = px + PANEL_W / 2 < SCREEN_W / 2 ? px : px + PANEL_W - w;
-    bx = bx < 0 ? 0 : bx + w > SCREEN_W ? SCREEN_W - w : bx;
+    int bx = px + PANEL_W / 2 < UI_ART_W / 2 ? px : px + PANEL_W - w;
+    bx = bx < 0 ? 0 : bx + w > UI_ART_W ? UI_ART_W - w : bx;
     ui_dark_box(bx, PANEL_Y - 40, w, 38);
     font_draw_centered(px + PANEL_W / 2, PANEL_Y - 37, title, 2, COL(R_GOLD, 15));
     font_draw_centered(bx + w / 2, PANEL_Y - 17, fit, 1, COL(R_STONE, 12));
@@ -15529,7 +15534,7 @@ static int belt_x(const Player *p)
     if (lay_alone(p))
         return 422;
     int right = s_lay_slot[player_index(p)] == 1; /* (la barra de abajo no cambia de lado) */
-    int strip = right ? SCREEN_W - 117 - (STRIP_TO - STRIP_FROM) : 117;
+    int strip = right ? UI_ART_W - 117 - (STRIP_TO - STRIP_FROM) : 117;
     return strip - STRIP_FROM + 257;
 }
 
@@ -16852,7 +16857,7 @@ static void draw_player_messages(void)
             continue;
         /* con dos jugadores, más abajo: con un panel abierto los botones se corren arriba del aviso */
         int w = font_width(p->message, 2), h = font_height(2), y = s_num_local == 1 ? PANEL_TOP - 24 : PANEL_TOP - 19;
-        int cx = s_num_local == 1 ? SCREEN_W / 2 : i == 0 ? 130 + w / 2 : SCREEN_W - 130 - w / 2;
+        int cx = s_num_local == 1 ? UI_ART_W / 2 : i == 0 ? 130 + w / 2 : UI_ART_W - 130 - w / 2;
         ui_dark_box(cx - w / 2 - 6, y - 3, w + 12, h + 6);
         font_draw_centered(cx, y, p->message, 2, COL(R_RED, 13));
     }
@@ -16878,7 +16883,7 @@ static void draw_value(int cx, int y, int value, int max)
    derecha; A y B en los huecos, X e Y encima de ellos. */
 static void draw_hud_single(const Player *p)
 {
-    fb_fill_rect(0, SCREEN_H - 48, SCREEN_W, 48, COL(R_GRAY, 0));
+    fb_fill_rect(0, UI_ART_H - 48, UI_ART_W, 48, COL(R_GRAY, 0));
     ui_frame(CTRL_PANEL, 0, 0, PANEL_TOP);
     ui_frame(CTRL_PANEL, 1, 165, MIDDLE_TOP);
     ui_frame(CTRL_PANEL, 2, 293, MIDDLE_TOP);
@@ -16923,7 +16928,7 @@ static void draw_middle_strip(int x)
 
 static void draw_hud_half(const Player *p, int right)
 {
-    int housing = right ? SCREEN_W - 117 : 0;
+    int housing = right ? UI_ART_W - 117 : 0;
     int strip = right ? housing - (STRIP_TO - STRIP_FROM) : 117;
     int orb_x = right ? housing + 6 : 29;
     ui_frame(CTRL_PANEL, right ? 5 : 0, housing, PANEL_TOP);
@@ -16941,10 +16946,10 @@ static void draw_hud_half(const Player *p, int right)
     font_draw(right ? housing - 20 : 121, PANEL_TOP + 44, right ? "J2" : "J1", 2, COL(p->label, 14));
 
     /* Botones en cuadrado, como en el joystick: X e Y arriba, A y B abajo */
-    int size = 36, bx = right ? SCREEN_W - 2 * size - 12 : 8, by = PANEL_TOP - 2 * size - 22;
+    int size = 36, bx = right ? UI_ART_W - 2 * size - 12 : 8, by = PANEL_TOP - 2 * size - 22;
     /* Solo se corren si un panel del costado los taparía (los diálogos van arriba) */
     if (p->inv_open || p->wp_open || (p->dialog_npc >= 0 && p->shop_open))
-        bx = right ? SCREEN_W - PANEL_W - 2 * size - 12 : PANEL_W + 8;
+        bx = right ? UI_ART_W - PANEL_W - 2 * size - 12 : PANEL_W + 8;
     draw_button(p, 2, bx, by, size);
     draw_button(p, 3, bx + size + 4, by, size);
     draw_button(p, 0, bx, by + size + 4, size);
@@ -17416,7 +17421,7 @@ static void draw_orb_numbers(void)
     }
     for (int right = 0; right < 2; right++) {
         const Player *p = &s_pl[s_local[right]];
-        int orb_x = right ? SCREEN_W - 117 + 6 : 29;
+        int orb_x = right ? UI_ART_W - 117 + 6 : 29;
         char text[24];
         snprintf(text, sizeof text, "%d / %d", p->hp, p->mana);
         draw_orb_text(orb_x + ORB_SIZE / 2, PANEL_TOP - 16, text);
@@ -17429,18 +17434,18 @@ static void draw_hud_body(void)
     draw_target_bar();
     if (s_num_local == 1) {
         draw_hud_single(p1);
-        draw_effects(p1, SCREEN_W / 2, MIDDLE_TOP - 3, 683 - 165);
+        draw_effects(p1, UI_ART_W / 2, MIDDLE_TOP - 3, 683 - 165);
     } else {
-        fb_fill_rect(0, SCREEN_H - 48, SCREEN_W, 48, COL(R_GRAY, 0));
+        fb_fill_rect(0, UI_ART_H - 48, UI_ART_W, 48, COL(R_GRAY, 0));
         draw_hud_half(p1, 0);
         draw_hud_half(p2, 1);
         int half = (STRIP_TO - STRIP_FROM) / 2; /* arriba de la franja del medio de cada uno */
         draw_effects(p1, 117 + half, MIDDLE_TOP - 3, STRIP_TO - STRIP_FROM);
-        draw_effects(p2, SCREEN_W - 117 - half, MIDDLE_TOP - 3, STRIP_TO - STRIP_FROM);
+        draw_effects(p2, UI_ART_W - 117 - half, MIDDLE_TOP - 3, STRIP_TO - STRIP_FROM);
     }
     draw_merc_portrait(p1, 10, 10);
     if (s_num_local > 1)
-        draw_merc_portrait(p2, SCREEN_W - 56, 10);
+        draw_merc_portrait(p2, UI_ART_W - 56, 10);
     if (s_num_players > s_num_local)
         draw_party_list();
     for (int k = 0; k < s_num_local; k++) { /* (los paneles de los de esta máquina) */
@@ -17469,7 +17474,13 @@ static void draw_hud_body(void)
 static void draw_hud(void)
 {
     double t0 = wall_ms();
+#ifdef D2_NATIVE_PICOCALC
+    fb_ui_layout = 1;
+#endif
     draw_hud_body();
+#ifdef D2_NATIVE_PICOCALC
+    fb_ui_layout = 0;
+#endif
     s_part_ms[2] += wall_ms() - t0;
 }
 
@@ -17898,8 +17909,8 @@ static void draw_perf(void)
     snprintf(text, sizeof text, tr("%.0f fps   lógica %.1f ms (peor %.0f)   dibujo %.1f   subir %.1f   presentar %.1f"),
              s_perf[0], s_perf[1], s_perf[2], s_perf[3], s_perf[4], s_perf[5]);
     int w = font_width(text, 2);
-    ui_dark_box(SCREEN_W / 2 - w / 2 - 6, 2, w + 12, font_height(2) + 6);
-    font_draw_centered(SCREEN_W / 2, 5, text, 2, COL(R_GOLD, 15));
+    ui_dark_box(LAYOUT_W / 2 - w / 2 - 6, 2, w + 12, font_height(2) + 6);
+    font_draw_centered(LAYOUT_W / 2, 5, text, 2, COL(R_GOLD, 15));
 }
 
 /* Menú de pausa: letras grandes y el pentagrama girando a los costados */
@@ -17948,8 +17959,8 @@ static void draw_guide_runewords(void)
     for (int r = 0; r < rows && s_guide_top + r < n; r++) {
         int w = guide_runeword(s_guide_top + r), y = 100 + r * 46, sel = s_guide_top + r == s_guide_sel;
         if (sel) {
-            fb_blend_rect(30, y - 3, SCREEN_W - 60, 44, COL(R_GOLD, 3), BLEND_50);
-            draw_frame(30, y - 3, SCREEN_W - 60, 44, COL(R_GOLD, 15));
+            fb_blend_rect(30, y - 3, LAYOUT_W - 60, 44, COL(R_GOLD, 3), BLEND_50);
+            draw_frame(30, y - 3, LAYOUT_W - 60, 44, COL(R_GOLD, 15));
         }
         const ItemType *runes[6];
         int nr = items_runeword_runes(w, runes), ix = 40;
@@ -17967,13 +17978,13 @@ static void draw_guide_runewords(void)
         items_runeword_where(w, where, sizeof where);
         snprintf(info, sizeof info, tr("%d engarces: %s"), nr, where);
         font_draw(name_x, y + 3, items_runeword_name(w), 2, sel ? gold : white);
-        font_draw(SCREEN_W - 44 - font_width(lvl, 1), y + 6, lvl, 1, sel ? gold : gray);
-        draw_text_fit(name_x, y + 24, SCREEN_W - 44 - name_x, info, 1, gray);
+        font_draw(LAYOUT_W - 44 - font_width(lvl, 1), y + 6, lvl, 1, sel ? gold : gray);
+        draw_text_fit(name_x, y + 24, LAYOUT_W - 44 - name_x, info, 1, gray);
     }
     if (n > rows) {
         char more[32];
         snprintf(more, sizeof more, tr("%d de %d"), s_guide_sel + 1, n);
-        font_draw(SCREEN_W - 40 - font_width(more, 1), 374, more, 1, gray);
+        font_draw(LAYOUT_W - 40 - font_width(more, 1), 374, more, 1, gray);
     }
     int w = guide_runeword(s_guide_sel);
     if (w < 0)
@@ -17985,7 +17996,7 @@ static void draw_guide_runewords(void)
         nl = items_runeword_describe(w, s_pl[s_local[0]].level_num, lines, 18);
         shown = w;
     }
-    ui_dark_box(30, 386, SCREEN_W - 60, 190);
+    ui_dark_box(30, 386, LAYOUT_W - 60, 190);
     snprintf(title, sizeof title, tr("%s: lo que da"), items_runeword_name(w));
     font_draw(42, 392, title, 2, gold);
     for (int k = 0; k < nl; k++)
@@ -17996,16 +18007,16 @@ static void draw_guide_runewords(void)
    íconos de lo que llevan y lo que dan, y abajo la elegida en palabras */
 static void draw_guide(void)
 {
-    fb_shade_rect(0, 0, SCREEN_W, SCREEN_H, 13);
-    font_draw_centered(SCREEN_W / 2, 14, "GUÍA DEL CUBO HORÁDRICO", 6, COL(R_GOLD, 15));
+    fb_shade_rect(0, 0, LAYOUT_W, LAYOUT_H, 13);
+    font_draw_centered(LAYOUT_W / 2, 14, "GUÍA DEL CUBO HORÁDRICO", 6, COL(R_GOLD, 15));
     /* Las categorías */
     int total = 0, gap;
     for (int c = 0; c < CUBE_CATS; c++)
         total += font_width(cube_category_name(c), 2);
-    gap = (SCREEN_W - 24 - total) / (CUBE_CATS - 1); /* que entren todas */
+    gap = (LAYOUT_W - 24 - total) / (CUBE_CATS - 1); /* que entren todas */
     gap = gap > 16 ? 16 : gap < 6 ? 6 : gap;
     total += gap * (CUBE_CATS - 1);
-    int x = (SCREEN_W - total) / 2;
+    int x = (LAYOUT_W - total) / 2;
     for (int c = 0; c < CUBE_CATS; c++) {
         const char *name = cube_category_name(c);
         int w = font_width(name, 2);
@@ -18034,7 +18045,7 @@ static void draw_guide(void)
         };
         const ItemType *box = items_find("box");
         if (box)
-            items_draw_icon(box, SCREEN_W / 2 - 32, 104, 64);
+            items_draw_icon(box, LAYOUT_W / 2 - 32, 104, 64);
         /* (lo que no entra, en otro renglón: en otros idiomas son más largos) */
         int y = 182;
         for (unsigned k = 0; k < sizeof k_steps / sizeof k_steps[0]; k++) {
@@ -18046,7 +18057,7 @@ static void draw_guide(void)
             }
             for (int first = 1; *t; first = 0) {
                 char line[200];
-                int len = font_break(t, 2, SCREEN_W - 140 - (first ? 0 : 20));
+                int len = font_break(t, 2, LAYOUT_W - 140 - (first ? 0 : 20));
                 snprintf(line, sizeof line, "%.*s", len < 199 ? len : 199, t);
                 font_draw(first ? 70 : 90, y, line, 2, col);
                 y += first ? 24 : 20;
@@ -18063,8 +18074,8 @@ static void draw_guide(void)
             int idx = guide_recipe(s_guide_cat, s_guide_top + r), y = 100 + r * 46, sel = s_guide_top + r == s_guide_sel;
             int nin = cube_recipe_info(idx, in, 7, &out);
             if (sel) {
-                fb_blend_rect(30, y - 3, SCREEN_W - 60, 44, COL(R_GOLD, 3), BLEND_50);
-                draw_frame(30, y - 3, SCREEN_W - 60, 44, COL(R_GOLD, 15));
+                fb_blend_rect(30, y - 3, LAYOUT_W - 60, 44, COL(R_GOLD, 3), BLEND_50);
+                draw_frame(30, y - 3, LAYOUT_W - 60, 44, COL(R_GOLD, 15));
             }
             int ix = 40;
             for (int k = 0; k < nin; k++) {
@@ -18080,18 +18091,18 @@ static void draw_guide(void)
             for (int k = 0; k < 5; k++)
                 fb_fill_rect(ix + 2 + k, y + 14 + k, 1, 11 - 2 * k, gold);
             draw_guide_icon(&out, ix + 12, y, 38);
-            draw_text_fit(ix + 60, y + 11, SCREEN_W - 50 - (ix + 60), out.text, 2, sel ? gold : white);
+            draw_text_fit(ix + 60, y + 11, LAYOUT_W - 50 - (ix + 60), out.text, 2, sel ? gold : white);
         }
         if (n > GUIDE_ROWS) { /* hay más arriba o abajo */
             char more[32];
             snprintf(more, sizeof more, tr("%d de %d"), s_guide_sel + 1, n);
-            font_draw(SCREEN_W - 40 - font_width(more, 1), 470, more, 1, gray);
+            font_draw(LAYOUT_W - 40 - font_width(more, 1), 470, more, 1, gray);
         }
         /* La elegida en palabras */
         int idx = guide_recipe(s_guide_cat, s_guide_sel);
         if (idx >= 0) {
             int nin = cube_recipe_info(idx, in, 7, &out);
-            ui_dark_box(30, 482, SCREEN_W - 60, 92);
+            ui_dark_box(30, 482, LAYOUT_W - 60, 92);
             font_draw(42, 488, "Poné en el cubo:", 2, gold);
             for (int k = 0; k < nin; k++) {
                 char line[112];
@@ -18104,17 +18115,17 @@ static void draw_guide(void)
             }
             char res[112];
             snprintf(res, sizeof res, tr("Sale: %s"), out.text);
-            draw_text_fit(42, 568 - 2, SCREEN_W - 100, res, 1, gold);
+            draw_text_fit(42, 568 - 2, LAYOUT_W - 100, res, 1, gold);
         }
     }
-    font_draw_centered(SCREEN_W / 2, 584, "Izquierda / derecha: categoría    Arriba / abajo: receta    B: volver", 1,
+    font_draw_centered(LAYOUT_W / 2, 584, "Izquierda / derecha: categoría    Arriba / abajo: receta    B: volver", 1,
                        COL(R_STONE, 12));
 }
 
 /* La pausa: a la izquierda el registro de misiones del original (las que
    hizo, la que está haciendo y las que faltan), a la derecha las opciones
    con los pentagramas del menú del juego */
-static void draw_pause(void)
+static void draw_pause_panels(void)
 {
     if (s_guide_open) {
         draw_guide();
@@ -18139,7 +18150,7 @@ static void draw_pause(void)
     snprintf(values[PAUSE_POS], sizeof values[0], "< %s >", s_show_pos ? tr("SÍ") : tr("NO"));
     snprintf(values[PAUSE_PERF], sizeof values[0], "< %s >", s_show_perf ? tr("SÍ") : tr("NO"));
     snprintf(values[PAUSE_COLOR16], sizeof values[0], "< %s >", (s_color16 < 0 ? video_is_565() : s_color16) ? tr("SÍ") : tr("NO"));
-    fb_shade_rect(0, 0, SCREEN_W, SCREEN_H, 6);
+    fb_shade_rect(0, 0, LAYOUT_W, LAYOUT_H, 6);
 
     const Player *qp = &s_pl[s_local[s_pause_qp < s_num_local ? s_pause_qp : 0]];
     int qx = 28, qy = 84, act = s_pause_qact, sel = s_pause_qsel;
@@ -18153,7 +18164,7 @@ static void draw_pause(void)
     font_draw_centered(qx + PANEL_W / 2, qy - 26, title, 2, COL(R_GOLD, 15));
     draw_quest_log(qp, qx, qy, act, sel, s_pause_qanim, "LB / RB: otra misión", s_num_local > 1 ? "X: el otro jugador" : NULL);
 
-    int ox = qx + PANEL_W + 24, ow = SCREEN_W - 28 - ox, oy = qy;
+    int ox = qx + PANEL_W + 24, ow = LAYOUT_W - 28 - ox, oy = qy;
     ui_dark_box(ox, oy, ow, PANEL_H);
     font_draw_centered(ox + ow / 2, oy + 12, "PAUSA", 6, COL(R_GOLD, 15));
     char diff[48], tz[192];
@@ -18184,6 +18195,17 @@ static void draw_pause(void)
                        COL(R_STONE, 12));
 }
 
+static void draw_pause(void)
+{
+#ifdef D2_NATIVE_PICOCALC
+    fb_ui_layout = 1;
+#endif
+    draw_pause_panels();
+#ifdef D2_NATIVE_PICOCALC
+    fb_ui_layout = 0;
+#endif
+}
+
 static void render_frame(float alpha)
 {
     fb_frame_begin();
@@ -18203,6 +18225,9 @@ static void render_frame(float alpha)
            centro de la mitad izquierda, como en el original; con la tienda
            (a la izquierda, con el inventario a la derecha), en el medio */
         float shift = s_pl[la].dialog_npc >= 0 && s_pl[la].shop_open ? 0.0f : s_pl[la].inv_open ? PANEL_W / 2.0f : 0.0f;
+#ifdef D2_NATIVE_PICOCALC
+        shift *= (float)SCREEN_W / 800.0f;
+#endif
         render_world(sx[la] + shift, sy[la], alpha);
         draw_darkness(sx[la] + shift, sy[la], sx, sy, la);
         PART2(0, bossfx_shade(sx[la] + shift, sy[la], alpha, la); overlays_draw(sx[la] + shift, sy[la], overlay_pos));

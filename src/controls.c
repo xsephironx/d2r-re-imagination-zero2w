@@ -147,7 +147,7 @@ static const PadLabel k_pad[] = {
 
 static void draw_pad(void)
 {
-    const int ox = SCREEN_W / 2, oy = 262;
+    const int ox = LAYOUT_W / 2, oy = 262;
     const uint8_t edge = COL(R_GRAY, 9), part = COL(R_GRAY, 3), line = COL(R_GOLD, 7);
     /* Los gatillos y los hombros, detrás del cuerpo */
     pill(ox - 100, oy - 70, 44, 18, edge, part);
@@ -160,7 +160,7 @@ static void draw_pad(void)
     /* Las líneas hacia lo que hace cada uno (debajo de los botones) */
     for (unsigned k = 0; k < sizeof k_pad / sizeof k_pad[0]; k++) {
         const PadLabel *l = &k_pad[k];
-        int bx = l->right ? 556 : SCREEN_W - 556, by = l->y + font_height(2) / 2;
+        int bx = l->right ? 556 : LAYOUT_W - 556, by = l->y + font_height(2) / 2;
         fb_line(bx + (l->right ? -16 : 16), by, ox + l->ax, oy + l->ay, line);
         fb_ellipse(ox + l->ax, oy + l->ay, 2, 2, COL(R_GOLD, 13));
     }
@@ -179,7 +179,7 @@ static void draw_pad(void)
     /* Las explicaciones: la insignia del botón y lo que hace */
     for (unsigned k = 0; k < sizeof k_pad / sizeof k_pad[0]; k++) {
         const PadLabel *l = &k_pad[k];
-        int bx = l->right ? 556 : SCREEN_W - 556, cy = l->y + font_height(2) / 2, half = 12;
+        int bx = l->right ? 556 : LAYOUT_W - 556, cy = l->y + font_height(2) / 2, half = 12;
         switch (l->badge) {
         case BADGE_FACE:
             face_button(bx, cy, 11, l->face, l->name);
@@ -199,17 +199,17 @@ static void draw_pad(void)
         }
         }
         if (l->right)
-            text_fit(bx + half + 10, l->y, SCREEN_W - 12 - (bx + half + 10), l->what, 2, COL(R_GRAY, 15), 0);
+            text_fit(bx + half + 10, l->y, LAYOUT_W - 12 - (bx + half + 10), l->what, 2, COL(R_GRAY, 15), 0);
         else
             text_fit(12, l->y, bx - half - 10 - 12, l->what, 2, COL(R_GRAY, 15), 1);
     }
 
     /* Select con Y o X: directo a las habilidades o a los atributos */
-    font_draw_centered(SCREEN_W / 2, 388, "Select + X: atributos   Select + Y: habilidades", 1, COL(R_GOLD, 15)); /* (la letra grande no tiene "+") */
+    font_draw_centered(LAYOUT_W / 2, 388, "Select + X: atributos   Select + Y: habilidades", 1, COL(R_GOLD, 15)); /* (la letra grande no tiene "+") */
 
     /* En los paneles cambia lo que hacen */
-    ui_box(40, 404, SCREEN_W - 80, 150);
-    font_draw_centered(SCREEN_W / 2, 414, "EN EL INVENTARIO, LAS TIENDAS Y EL COFRE", 2, COL(R_GOLD, 15));
+    ui_box(40, 404, LAYOUT_W - 80, 150);
+    font_draw_centered(LAYOUT_W / 2, 414, "EN EL INVENTARIO, LAS TIENDAS Y EL COFRE", 2, COL(R_GOLD, 15));
     static const struct { int b; const char *name, *what; } k_panel[] = {
         { 0, "A", "Tomar o dejar un objeto" },
         { 2, "X", "A la mochila, al cubo o al cofre" },
@@ -225,7 +225,7 @@ static void draw_pad(void)
     text_centered_v(70, 514, "RB", 1, COL(R_GRAY, 15));
     text_fit(70 + 22, 506, 260, "Al suelo", 2, COL(R_GRAY, 14), 0);
     text_fit(400, 506, 330, "Cruceta: recorrer", 2, COL(R_GRAY, 14), 0);
-    font_draw_centered(SCREEN_W / 2, 532, "Jugador 1: el primer joystick que se use   -   Jugador 2: el segundo", 1,
+    font_draw_centered(LAYOUT_W / 2, 532, "Jugador 1: el primer joystick que se use   -   Jugador 2: el segundo", 1,
                        COL(R_STONE, 13));
 }
 
@@ -325,32 +325,32 @@ static void draw_keys(void)
     for (int i = 0; i < n; i++) {
         int y = top + i * step;
         if (i % 2 == 0)
-            fb_blend_rect(36, y - 2, SCREEN_W - 72, step, COL(R_GOLD, 3), BLEND_25);
+            fb_blend_rect(36, y - 2, LAYOUT_W - 72, step, COL(R_GOLD, 3), BLEND_25);
         text_fit(48, y + 3, c1 - 100 - 48, k_keys[i].what, 2, COL(R_GRAY, 15), 0);
         key_group(c1, y, k_keys[i].p1);
         key_group(c2, y, k_keys[i].p2);
     }
     int y = top + n * step + 12;
-    fb_hline(60, SCREEN_W - 60, y - 6, COL(R_GOLD, 6));
+    fb_hline(60, LAYOUT_W - 60, y - 6, COL(R_GOLD, 6));
     keycap(150, y, "Esc");
     text_fit(150 + keycap_w("Esc") + 10, y + 3, 200, "Pausa (los dos)", 2, COL(R_GRAY, 14), 0);
     font_draw(430, y + 3, "Mouse:", 2, COL(R_GOLD, 13));
-    text_fit(430 + font_width("Mouse:", 2) + 8, y + 3, SCREEN_W - 40 - (430 + font_width("Mouse:", 2) + 8),
+    text_fit(430 + font_width("Mouse:", 2) + 8, y + 3, LAYOUT_W - 40 - (430 + font_width("Mouse:", 2) + 8),
              "con el clic, el jugador 1 camina", 2, COL(R_GRAY, 14), 0);
 }
 
 void controls_draw(void)
 {
-    fb_shade_rect(0, 0, SCREEN_W, SCREEN_H, 5);
+    fb_shade_rect(0, 0, LAYOUT_W, LAYOUT_H, 5);
     /* El título entre dos pentagramas */
     const char *title = "CONTROLES";
     int tw = font_width(title, 6);
     float a = (float)SDL_GetTicks() * 0.0015f;
-    font_draw_centered(SCREEN_W / 2, 10, title, 6, COL(R_GOLD, 15));
-    ui_frame_rotated("cursor/pentspin", 0, SCREEN_W / 2 - tw / 2 - 30, 32, 30, a);
-    ui_frame_rotated("cursor/pentspin", 0, SCREEN_W / 2 + tw / 2 + 30, 32, 30, -a);
+    font_draw_centered(LAYOUT_W / 2, 10, title, 6, COL(R_GOLD, 15));
+    ui_frame_rotated("cursor/pentspin", 0, LAYOUT_W / 2 - tw / 2 - 30, 32, 30, a);
+    ui_frame_rotated("cursor/pentspin", 0, LAYOUT_W / 2 + tw / 2 + 30, 32, 30, -a);
     /* Las solapas, con LB y RB a los lados */
-    int w0 = font_width(k_tabs[0], 3) + 40, w1 = font_width(k_tabs[1], 3) + 40, x = (SCREEN_W - w0 - w1 - 12) / 2;
+    int w0 = font_width(k_tabs[0], 3) + 40, w1 = font_width(k_tabs[1], 3) + 40, x = (LAYOUT_W - w0 - w1 - 12) / 2;
     const uint8_t edge = COL(R_GRAY, 9), part = COL(R_GRAY, 3);
     pill(x - 44, 64, 30, 16, edge, part);
     text_centered_v(x - 29, 72, "LB", 1, COL(R_GRAY, 15));
@@ -371,6 +371,6 @@ void controls_draw(void)
         draw_pad();
     else
         draw_keys();
-    font_draw_centered(SCREEN_W / 2, 580, "Izquierda / derecha (o LB / RB): otra solapa    B: volver", 1,
+    font_draw_centered(LAYOUT_W / 2, 580, "Izquierda / derecha (o LB / RB): otra solapa    B: volver", 1,
                        COL(R_STONE, 12));
 }

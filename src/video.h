@@ -5,8 +5,26 @@
 
 /* Resolución de Lord of Destruction. Todo se dibuja en un framebuffer de
    8 bits con paleta, igual que el juego original: es barato para la Pi 3B. */
+enum { UI_ART_W = 800, UI_ART_H = 600 };
+#ifdef D2_NATIVE_PICOCALC
+#define SCREEN_W 320
+#define SCREEN_H 320
+extern int fb_ui_layout;
+/* Map the original artwork layout into the native framebuffer at draw time. */
+static inline int ui_pixel_x(int x) { return x * SCREEN_W / UI_ART_W; }
+static inline int ui_pixel_y(int y) { return y * SCREEN_H / UI_ART_H; }
+#else
 #define SCREEN_W 800
 #define SCREEN_H 600
+#endif
+
+#ifdef D2_NATIVE_PICOCALC
+#define LAYOUT_W (fb_ui_layout ? 800 : SCREEN_W)
+#define LAYOUT_H (fb_ui_layout ? 600 : SCREEN_H)
+#else
+#define LAYOUT_W SCREEN_W
+#define LAYOUT_H SCREEN_H
+#endif
 
 typedef struct {
     uint8_t  px[SCREEN_W * SCREEN_H];
