@@ -1,4 +1,104 @@
-# Diablo II for Raspberry Pi (Batocera) fan-made
+# Diablo II on PicoCalc · Raspberry Pi Zero 2 W
+
+The `picocalc-native` branch adapts the fan-made [d2port engine](https://github.com/rodrireddev/d2port) for a ClockworkPi PicoCalc fitted with a Raspberry Pi Zero 2 W. The game draws directly into a **320×320 framebuffer**. The camera follows your character, the HUD fits the square LCD, and menu text is drawn at LCD resolution. The built-in keyboard controls player one.
+
+Single-player gameplay has been tested on a PicoCalc running **32-bit Raspberry Pi OS Lite (Trixie) with X11 and Openbox**. Start with the LCD and keyboard already working in Openbox. You’ll also need an installed copy of *Diablo II: Resurrected* to supply the classic 2D assets. Allow about **2.4 GB for the Windows-imported data**, plus space for the build and packages.
+
+## 1. Build the native engine on the Pi
+
+Install the build tools and clone this branch.
+
+```sh
+sudo apt update
+sudo apt install git build-essential cmake libsdl2-dev
+cd ~
+git clone --branch picocalc-native https://github.com/xsephironx/d2r-re-imagination-zero2w.git
+cd d2r-re-imagination-zero2w
+```
+
+**Already have the fork?** Use your existing checkout. This lets you reuse imported assets and saves.
+
+```sh
+cd ~/d2r-re-imagination-zero2w
+git fetch origin
+git switch picocalc-native
+git pull --ff-only origin picocalc-native
+```
+
+From the repository directory, configure and compile. **`-DD2_NATIVE_PICOCALC=ON` selects the native square resolution.** One compile job keeps peak memory use down on the Zero 2 W.
+
+```sh
+cmake -S . -B build-picocalc -DCMAKE_BUILD_TYPE=Release -DD2_NATIVE_PICOCALC=ON
+cmake --build build-picocalc --target d2port --parallel 1
+./build-picocalc/d2port --selftest
+```
+
+The self-test can run before you import assets. A successful run prints `prueba de la colisión: BIEN`.
+
+## 2. Import your game data on a PC
+
+1. On Windows, close Diablo II and Battle.net. Download and extract `diablo2-port-windows.zip` from the [upstream releases](https://github.com/rodrireddev/d2port/releases).
+2. In the extracted folder, run **Import Diablo II (English).bat** and select your installed game folder if prompted. For cinematics, install FFmpeg before importing. See the [Windows importer instructions](#installing-on-windows) for language options.
+3. Copy the resulting **`data` folder and `idioma.txt`** into the root of the Pi checkout. Use a USB drive, or enable SSH on the Pi and run the following in PowerShell from the extracted folder. Replace `your-user` and `raspberrypi.local` with your Pi username and hostname or IP address.
+
+```powershell
+scp -r .\data your-user@raspberrypi.local:~/d2r-re-imagination-zero2w/
+scp .\idioma.txt your-user@raspberrypi.local:~/d2r-re-imagination-zero2w/
+```
+
+On the Pi, you should now have `~/d2r-re-imagination-zero2w/data/global/` with `idioma.txt` alongside `data/`. If you imported on Linux, copy the same items from `batocera/ports/.data/d2port/`.
+
+## 3. Play in Openbox
+
+Open a terminal **inside your PicoCalc’s graphical desktop** and run:
+
+```sh
+cd ~/d2r-re-imagination-zero2w
+./scripts/play-picocalc.sh
+```
+
+Choose **Single Player**. The launcher uses fullscreen RGB565 output by default and stores saves in `~/.local/share/d2port/save/` with default XDG settings.
+
+| Player 1 action | PicoCalc keys |
+|---|---|
+| Navigate menus or move | W, A, S, D |
+| Confirm, interact, primary attack | Space |
+| Other equipped actions | E, R, F |
+| Sprint | Hold Left Shift while moving |
+| Inventory / skill tree / character stats | I / T / G |
+| Use belt slot | 1–4 |
+| Automap | Tab |
+| Back / pause | Backspace / Esc |
+
+## Optional Openbox Games submenu entry
+
+For Debian Openbox with `obamenu`, run this **on the Pi as the user who plays the game**. It installs a system menu entry pointing to that user’s checkout. Adjust the first line if you cloned elsewhere.
+
+```sh
+cd ~/d2r-re-imagination-zero2w
+sudo tee /usr/share/applications/diablo-ii-picocalc.desktop >/dev/null <<EOF_DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Diablo II
+Exec="$(pwd)/scripts/play-picocalc.sh"
+Icon=applications-games
+Terminal=false
+Categories=Game;RolePlaying;
+EOF_DESKTOP
+obamenu | grep -i 'Diablo II'
+```
+
+When the check prints the entry, close the right-click menu completely and reopen **Applications → Games → Diablo II**.
+
+## Troubleshooting
+
+- **The picture is still 4:3 or has a zoom toggle.** Run `grep '^D2_NATIVE_PICOCALC:BOOL=' build-picocalc/CMakeCache.txt` from the checkout. It should end in `=ON`. Repeat the branch switch, configuration and build in step 1, then launch with the script in step 3.
+- **The launcher reports missing data.** Check for `data/global/palette/act1/` in the checkout. An extra `data/data/` level means the transfer nested the folder one level too deep.
+- **The game closes or runs slowly.** Launch from an Openbox terminal with `./scripts/play-picocalc.sh 2>&1 | tee ~/d2port.log` to capture startup messages and the engine’s periodic FPS report.
+
+## Upstream project and other platforms
+
+The original project documentation below covers the Pi 3B Batocera edition, desktop builds, multiplayer, and credits.
 
 [![d2port: split screen on a Raspberry Pi](https://img.youtube.com/vi/zcsaPHeL3lw/hqdefault.jpg)](https://youtube.com/shorts/zcsaPHeL3lw)
 
@@ -21,8 +121,6 @@ original game's 2D files.
 > **there are still bugs to fix** (see
 > [Known bugs and what is missing](#known-bugs-and-what-is-missing)). If you
 > find one, please open an issue.
-
-**PicoCalc with Pi Zero 2 W:** [Build and play on 32-bit Raspberry Pi OS](docs/picocalc.md).
 
 ### Screenshots
 
