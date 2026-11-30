@@ -14,6 +14,9 @@ Framebuffer g_fb;
 static SDL_Window   *s_win;
 static SDL_Renderer *s_ren;
 static SDL_Texture  *s_tex;
+/* Presentation size. The menus, camera, and screenshots keep their original coordinates. */
+enum { PICOCALC_W = 320, PICOCALC_H = 240 };
+static int           s_tex_w = SCREEN_W, s_tex_h = SCREEN_H;
 static int           s_vsync;
 static int           s_565; /* D2_RGB565: textura de 16 bits (la mitad para subir a la GPU) */
 static int           s_hide_cursor;  /* pantalla completa: sin puntero del mouse */
@@ -84,6 +87,11 @@ int video_init(int headless, int fullscreen, int scale)
     }
 #endif
 
+    const char *picocalc = getenv("D2_PICOCALC");
+    if (picocalc && strcmp(picocalc, "1") == 0) {
+        s_tex_w = win_w = PICOCALC_W;
+        s_tex_h = win_h = PICOCALC_H;
+    }
     Uint32 flags = SDL_WINDOW_RESIZABLE;
     if (fullscreen)
         flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -121,7 +129,7 @@ int video_init(int headless, int fullscreen, int scale)
     }
 
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-    SDL_RenderSetLogicalSize(s_ren, SCREEN_W, SCREEN_H);
+    SDL_RenderSetLogicalSize(s_ren, s_tex_w, s_tex_h);
     if (s_hide_cursor)
         hide_cursor();
     /* En la Pi subir el cuadro a la GPU es de lo más caro: con D2_RGB565=1 se
@@ -129,10 +137,10 @@ int video_init(int headless, int fullscreen, int scale)
        colores oscuros) */
     s_565 = getenv("D2_RGB565") && getenv("D2_RGB565")[0] == '1';
     s_tex = SDL_CreateTexture(s_ren, s_565 ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_ARGB8888,
-                              SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
+                              SDL_TEXTUREACCESS_STREAMING, s_tex_w, s_tex_h);
     if (!s_tex && s_565) {
         s_565 = 0;
-        s_tex = SDL_CreateTexture(s_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
+        s_tex = SDL_CreateTexture(s_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, s_tex_w, s_tex_h);
     }
     if (s_565)
         printf("textura de 16 bits (RGB565)\n");
@@ -276,6 +284,8 @@ static void convert_row(int y, void *dst, int is16);
 
 static void convert_frame(void *dst, int pitch_px, int is16);
 
+static void convert_picocalc(void *dst, int pitch, int is16);
+
 static void convert_to_argb(uint32_t *dst, int dst_pitch_px)
 {
     convert_frame(dst, dst_pitch_px, 0);
@@ -306,7 +316,7 @@ void video_set_565(int on)
     if (!s_ren || on == s_565)
         return;
     SDL_Texture *t = SDL_CreateTexture(s_ren, on ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_ARGB8888,
-                                       SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
+                                       SDL_TEXTUREACCESS_STREAMING, s_tex_w, s_tex_h);
     if (!t)
         return;
     if (s_tex)
@@ -325,7 +335,9 @@ void video_present(void)
     Uint64 t0 = SDL_GetPerformanceCounter();
     if (SDL_LockTexture(s_tex, NULL, &pixels, &pitch) != 0)
         return;
-    if (s_565)
+    if (s_tex_w == PICOCALC_W)
+        convert_picocalc(pixels, pitch, s_565);
+    else if (s_565)
         convert_to_565((uint16_t *)pixels, pitch / 2);
     else
         convert_to_argb((uint32_t *)pixels, pitch / 4);
@@ -414,7 +426,7 @@ void video_movie_end(void)
         SDL_DestroyTexture(s_movie);
     s_movie = NULL;
     if (s_ren)
-        SDL_RenderSetLogicalSize(s_ren, SCREEN_W, SCREEN_H);
+        SDL_RenderSetLogicalSize(s_ren, s_tex_w, s_tex_h);
 }
 
 double video_convert_bench(void)
@@ -1384,7 +1396,7 @@ static void convert_row(int y, void *dst, int is16)
     }
 }
 
-static void convert_frame(void *dst, int pitch_px, int is16)
+static void prepare_palettes(int is16)
 {
     for (int i = 0; i < 256; i++) {
         uint32_t c = g_fb.pal[i];
@@ -1400,6 +1412,30 @@ static void convert_frame(void *dst, int pitch_px, int is16)
             else
                 s_cpal32[CPAL_DARK][i] = s_cpal32[CPAL_PLAIN][g_light[DARK_LEVEL][i]];
         }
+}
+
+static void convert_picocalc(void *dst, int pitch, int is16)
+{
+    /* Center-sample the 5:2 reduction, shading only rows that reach the LCD. */
+    union { uint16_t rgb[SCREEN_W]; uint32_t argb[SCREEN_W]; } row;
+    prepare_palettes(is16);
+    for (int y = 0; y < PICOCALC_H; y++) {
+        int sy = (2 * y + 1) * SCREEN_H / (2 * PICOCALC_H);
+        void *out = (uint8_t *)dst + y * pitch;
+        convert_row(sy, is16 ? (void *)row.rgb : (void *)row.argb, is16);
+        for (int x = 0; x < PICOCALC_W; x++) {
+            int sx = (2 * x + 1) * SCREEN_W / (2 * PICOCALC_W);
+            if (is16)
+                ((uint16_t *)out)[x] = row.rgb[sx];
+            else
+                ((uint32_t *)out)[x] = row.argb[sx];
+        }
+    }
+}
+
+static void convert_frame(void *dst, int pitch_px, int is16)
+{
+    prepare_palettes(is16);
     for (int y = 0; y < SCREEN_H; y++)
         convert_row(y, is16 ? (void *)((uint16_t *)dst + (size_t)y * pitch_px) : (void *)((uint32_t *)dst + (size_t)y * pitch_px),
                     is16);
