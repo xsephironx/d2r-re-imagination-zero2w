@@ -342,6 +342,17 @@ static void on_key(InputState *in, const SDL_KeyboardEvent *k)
                   s_key_blocked[k->keysym.scancode] ? " (trabada desde el principio: no cuenta)" : "");
     if (s_key_blocked[k->keysym.scancode])
         return;
+    if (k->keysym.sym == SDLK_z && !k->repeat && video_toggle_reader())
+        return;
+    if (video_reader_active()) {
+        switch (k->keysym.sym) {
+        case SDLK_LEFT:  video_pan_reader(-32, 0); return;
+        case SDLK_RIGHT: video_pan_reader(32, 0); return;
+        case SDLK_UP:    video_pan_reader(0, -32); return;
+        case SDLK_DOWN:  video_pan_reader(0, 32); return;
+        default: break;
+        }
+    }
     /* F11 o Alt+Enter: pantalla completa o ventana (en la PC) */
     if (k->keysym.sym == SDLK_F11 || ((k->keysym.sym == SDLK_RETURN || k->keysym.sym == SDLK_KP_ENTER) && (k->keysym.mod & KMOD_ALT))) {
         if (!k->repeat)
@@ -716,11 +727,13 @@ void input_poll(InputState *in)
         case SDL_MOUSEMOTION:
             in->mouse_x = e.motion.x;
             in->mouse_y = e.motion.y;
+            video_game_point(&in->mouse_x, &in->mouse_y);
             break;
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
             in->mouse_x = e.button.x;
             in->mouse_y = e.button.y;
+            video_game_point(&in->mouse_x, &in->mouse_y);
             if (e.button.button == SDL_BUTTON_LEFT)
                 in->mouse_down = e.type == SDL_MOUSEBUTTONDOWN;
             if (e.type == SDL_MOUSEBUTTONDOWN)
@@ -774,10 +787,12 @@ void input_poll(InputState *in)
     p2->held[1] = k[SDL_SCANCODE_J];
     p2->held[2] = k[SDL_SCANCODE_L];
     p2->held[3] = k[SDL_SCANCODE_O];
-    if (k[SDL_SCANCODE_LEFT])  p2->move_x -= 1.0f;
-    if (k[SDL_SCANCODE_RIGHT]) p2->move_x += 1.0f;
-    if (k[SDL_SCANCODE_UP])    p2->move_y -= 1.0f;
-    if (k[SDL_SCANCODE_DOWN])  p2->move_y += 1.0f;
+    if (!video_reader_active()) {
+        if (k[SDL_SCANCODE_LEFT])  p2->move_x -= 1.0f;
+        if (k[SDL_SCANCODE_RIGHT]) p2->move_x += 1.0f;
+        if (k[SDL_SCANCODE_UP])    p2->move_y -= 1.0f;
+        if (k[SDL_SCANCODE_DOWN])  p2->move_y += 1.0f;
+    }
 
     /* Joysticks: el stick (caminar) y correr se miran en cada tick */
     mirror_settle();
